@@ -1,0 +1,38 @@
+services:
+  zookeeper:
+    image: wurstmeister/zookeeper:latest # Image for ZooKeeper
+    hostname: zookeeper
+    ports:
+      - "2181:2181" # Map port 2181 on the host to port 2181 in the container
+    environment:
+      ZOO_MY_ID: 1 # Unique ID for this ZooKeeper instance (important for clusters)
+      ZOO_SERVERS: server.1=zookeeper:2888:3888 # Define ZooKeeper servers (for single instance, self-reference)
+
+  kafka:
+    image: wurstmeister/kafka:latest # Image for Kafka broker
+    hostname: kafka
+    ports:
+      - "9092:9092" # Map port 9092 on the host to port 9092 in the container
+    environment:
+      KAFKA_BROKER_ID: 1 # Unique ID for this Kafka broker
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181 # Connect to the ZooKeeper service
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,EXTERNAL://localhost:9092 # How clients connect to Kafka from outside Docker
+      KAFKA_LISTENERS: PLAINTEXT://:29092,EXTERNAL://:9092 # How Kafka listens for connections inside Docker
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT      
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1 # Set replication factor for internal topics to 1 for single-broker setup
+      KAFKA_CREATE_TOPICS: "my_topic:1:1,my_topic_dlq:1:1"  # Create a topic named 'my_topic' with 1 partition and 1 replica
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock # Mount Docker socket for Kafka auto-discovery
+    depends_on:
+      - zookeeper # Ensure ZooKeeper starts before Kaf
+  kafka-ui:
+    container_name: kafka-ui
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - 8080:8080
+    environment:
+      DYNAMIC_CONFIG_ENABLED: 'true'
+      # Add environment variables to connect to your Kafka cluster
+      # For example:
+      # KAFKA_CLUSTERS_0_NAME: 'My Kafka Cluster'
+      # KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: 'kafka:9092' # 'kafka' refers to the Kafka service name in docker-compose
